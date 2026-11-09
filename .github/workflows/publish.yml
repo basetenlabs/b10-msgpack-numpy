@@ -2,7 +2,7 @@ name: publish
 
 on:
   push:
-    tags: ["[0-9]*"]
+    tags: ["b10-*", "[0-9]*"]
   workflow_dispatch:
 
 jobs:
@@ -31,3 +31,5 @@ jobs:
           name: dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true

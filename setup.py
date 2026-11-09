@@ -6,7 +6,7 @@ import re
 from setuptools import setup
 
 NAME =               'b10-msgpack-numpy'
-VERSION =            '0.4.9'
+VERSION =            '0.4.8'
 AUTHOR =             'Lev E. Givon'
 AUTHOR_EMAIL =       'lev@columbia.edu'
 URL =                'https://github.com/basetenlabs/b10-msgpack-numpy'
