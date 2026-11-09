@@ -5,6 +5,14 @@ vi:ft=markdown
 Change Log
 ==========
 
+Release 0.4.9 (unreleased, Baseten fork)
+----------------------------------------
+* SECURITY (CWE-502): object-dtype ndarrays are no longer unpickled by
+  default. ``decode``, ``unpackb``/``unpack`` and ``Unpacker`` now take an
+  ``allow_pickle`` argument (default ``False``) and raise ``PickleNotAllowed``
+  instead of calling ``pickle.loads`` on attacker-controlled bytes. Enable it
+  only for payloads from a trusted encoder.
+
 Release 0.4.8 (April 28, 2022)
 ------------------------------
 * Add support for ndarrays with dtype=object (#46).

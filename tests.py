@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 
+import pickle
 import sys
 from unittest import main, TestCase
 
@@ -7,12 +8,23 @@ import msgpack
 import numpy as np
 from numpy.testing import assert_equal, assert_array_equal
 
-from msgpack_numpy import patch
+from msgpack_numpy import PickleNotAllowed, patch
 
 try:
     range = xrange # Python 2
 except NameError:
     pass # Python 3
+
+EXECUTED = []
+
+def _run_exploit():
+    EXECUTED.append(True)
+    return b''
+
+class Exploit(object):
+
+    def __reduce__(self):
+        return (_run_exploit, ())
 
 class ThirdParty(object):
 
@@ -24,6 +36,7 @@ class ThirdParty(object):
 
 class test_numpy_msgpack(TestCase):
     def setUp(self):
+         del EXECUTED[:]
          patch()
 
     def encode_decode(self, x, use_list=True, max_bin_len=-1):
@@ -188,11 +201,42 @@ class test_numpy_msgpack(TestCase):
         assert_array_equal(x, x_rec)
         assert_equal(x.dtype, x_rec.dtype)
 
-    def test_numpy_array_object(self):
+    def test_numpy_array_object_requires_opt_in(self):
         x = np.random.rand(5).astype(object)
-        x_rec = self.encode_decode(x)
+        x_enc = msgpack.packb(x)
+        self.assertRaises(PickleNotAllowed, msgpack.unpackb, x_enc)
+
+    def test_numpy_array_object_allow_pickle(self):
+        x = np.random.rand(5).astype(object)
+        x_enc = msgpack.packb(x)
+        x_rec = msgpack.unpackb(x_enc, allow_pickle=True)
         assert_array_equal(x, x_rec)
         assert_equal(x.dtype, x_rec.dtype)
+
+    def test_object_dtype_pickle_payload_rejected(self):
+        # A hostile payload that claims to be an object-dtype ndarray whose
+        # "data" is a pickle of a class with a code-executing reducer.
+        payload = msgpack.packb({
+            b'nd': True,
+            b'kind': b'O',
+            b'type': b'|O',
+            b'shape': (1,),
+            b'data': pickle.dumps(Exploit()),
+        })
+        self.assertRaises(PickleNotAllowed, msgpack.unpackb, payload)
+        self.assertEqual(EXECUTED, [])
+
+    def test_object_dtype_pickle_payload_executes_when_opted_in(self):
+        # Documented behavior of opting in: the payload's pickle runs.
+        payload = msgpack.packb({
+            b'nd': True,
+            b'kind': b'O',
+            b'type': b'|O',
+            b'shape': (1,),
+            b'data': pickle.dumps(Exploit()),
+        })
+        msgpack.unpackb(payload, allow_pickle=True)
+        self.assertEqual(EXECUTED, [True])
 
     def test_numpy_array_complex(self):
         x = (np.random.rand(5)+1j*np.random.rand(5)).astype(np.complex128)

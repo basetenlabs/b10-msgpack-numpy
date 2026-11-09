@@ -67,19 +67,29 @@ preservation of type information is not needed, one may be able to avoid some
 of this overhead by writing a custom encoder/decoder pair that produces more
 efficient serializations for those specific use cases. 
 
-Numpy arrays with a dtype of 'O' are serialized/deserialized using pickle as 
-a fallback solution to enable msgpack-numpy to handle
-such arrays. As the additional overhead of pickle serialization negates one
-of the reasons to use msgpack, it may be advisable to either write a custom
-encoder/decoder to handle the specific use case efficiently or else not bother
-using msgpack-numpy.
+Numpy arrays with a dtype of 'O' are serialized using pickle as a fallback
+solution. Deserializing them requires unpickling, which executes arbitrary
+code from the payload, so decoding is **disabled by default** (CWE-502):
+``decode``, ``unpackb``/``unpack`` and ``Unpacker`` raise
+``msgpack_numpy.PickleNotAllowed`` when they encounter an object-dtype array.
+If you control both ends, opt in explicitly:
+
+    x_rec = msgpack.unpackb(x_enc, allow_pickle=True)
+
+Never enable ``allow_pickle`` for untrusted input. As the overhead of pickle
+serialization negates one of the reasons to use msgpack, consider writing a
+custom encoder/decoder for your specific use case instead.
 
 Note that numpy arrays deserialized by msgpack-numpy are read-only and must be copied 
 if they are to be modified.
 
 Development
 -----------
-The latest source code can be obtained from [GitHub](https://github.com/lebedov/msgpack-numpy/).
+The latest source code can be obtained from
+[GitHub](https://github.com/basetenlabs/b10-msgpack-numpy/). This is the Baseten
+fork of [lebedov/msgpack-numpy](https://github.com/lebedov/msgpack-numpy); the
+distribution is named ``b10-msgpack-numpy`` and still provides the
+``msgpack_numpy`` module.
 
 msgpack-numpy maintains compatibility with python versions 2.7 and 3.5+.
 
