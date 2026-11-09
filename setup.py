@@ -5,12 +5,12 @@ import re
 
 from setuptools import setup
 
-NAME =               'msgpack-numpy'
-VERSION =            '0.4.8'
+NAME =               'b10-msgpack-numpy'
+VERSION =            '0.4.9'
 AUTHOR =             'Lev E. Givon'
 AUTHOR_EMAIL =       'lev@columbia.edu'
-URL =                'https://github.com/lebedov/msgpack-numpy'
-DESCRIPTION =        'Numpy data serialization using msgpack'
+URL =                'https://github.com/basetenlabs/b10-msgpack-numpy'
+DESCRIPTION =        'Numpy data serialization using msgpack (Baseten fork with CWE-502 fix)'
 with open('README.md', 'r') as f:
     LONG_DESCRIPTION = f.read()
 LONG_DESCRIPTION = re.search('.*(^Package Description.*)', LONG_DESCRIPTION, re.MULTILINE|re.DOTALL).group(1)

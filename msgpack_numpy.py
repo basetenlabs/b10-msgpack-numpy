@@ -81,9 +81,29 @@ def encode(obj, chain=None):
     else:
         return obj if chain is None else chain(obj)
 
-def decode(obj, chain=None):
+class PickleNotAllowed(ValueError):
+    """
+    Raised when an object-dtype ndarray would require unpickling and
+    ``allow_pickle`` is ``False`` (the default).
+
+    Object-dtype arrays are serialized by pickle, so deserializing them
+    executes arbitrary code from the payload. Never enable ``allow_pickle``
+    for data that was not produced by a trusted encoder.
+    """
+
+def decode(obj, chain=None, allow_pickle=False):
     """
     Decoder for deserializing numpy data types.
+
+    :param obj: The decoded msgpack object.
+    :param chain: Optional next decoder in the chain, called for objects
+        that this decoder does not recognize.
+    :param allow_pickle: Whether to unpickle object-dtype ndarrays. This is
+        disabled by default because unpickling untrusted data allows
+        arbitrary code execution (CWE-502). Only set this to ``True`` for
+        payloads you produced yourself.
+    :raises PickleNotAllowed: If an object-dtype ndarray is encountered and
+        ``allow_pickle`` is ``False``.
     """
 
     try:
@@ -97,6 +117,11 @@ def decode(obj, chain=None):
                     descr = [tuple(tostr(t) if type(t) is bytes else t for t in d) \
                              for d in obj[b'type']]
                 elif b'kind' in obj and obj[b'kind'] == b'O':
+                    if not allow_pickle:
+                        raise PickleNotAllowed(
+                            'refusing to unpickle an object-dtype ndarray; '
+                            'pass allow_pickle=True (decode/unpackb/Unpacker) '
+                            'to opt in for trusted payloads only')
                     return pickle.loads(obj[b'data'])
                 else:
                     descr = obj[b'type']
@@ -149,8 +174,10 @@ if msgpack.version < (0, 4, 0):
         def __init__(self, file_like=None, read_size=0, use_list=None,
                      object_hook=None,
                      object_pairs_hook=None, list_hook=None, encoding='utf-8',
-                     unicode_errors='strict', max_buffer_size=0):
-            object_hook = functools.partial(decode, chain=object_hook)
+                     unicode_errors='strict', max_buffer_size=0,
+                     allow_pickle=False):
+            object_hook = functools.partial(decode, chain=object_hook,
+                                            allow_pickle=allow_pickle)
             super(Unpacker, self).__init__(file_like=file_like,
                                            read_size=read_size,
                                            use_list=use_list,
@@ -183,8 +210,10 @@ elif msgpack.version < (1, 0, 0):
                      object_hook=None,
                      object_pairs_hook=None, list_hook=None,
                      unicode_errors='strict', max_buffer_size=0,
-                     ext_hook=msgpack.ExtType):
-            object_hook = functools.partial(decode, chain=object_hook)
+                     ext_hook=msgpack.ExtType,
+                     allow_pickle=False):
+            object_hook = functools.partial(decode, chain=object_hook,
+                                            allow_pickle=allow_pickle)
             super(Unpacker, self).__init__(file_like=file_like,
                                            read_size=read_size,
                                            use_list=use_list,
@@ -233,8 +262,10 @@ else:
                      max_bin_len=-1,
                      max_array_len=-1,
                      max_map_len=-1,
-                     max_ext_len=-1):
-            object_hook = functools.partial(decode, chain=object_hook)
+                     max_ext_len=-1,
+                     allow_pickle=False):
+            object_hook = functools.partial(decode, chain=object_hook,
+                                            allow_pickle=allow_pickle)
             super(Unpacker, self).__init__(file_like=file_like,
                                            read_size=read_size,
                                            use_list=use_list,
@@ -273,8 +304,10 @@ def unpack(stream, **kwargs):
     Unpack a packed object from a stream.
     """
 
+    allow_pickle = kwargs.pop('allow_pickle', False)
     object_hook = kwargs.get('object_hook')
-    kwargs['object_hook'] = functools.partial(decode, chain=object_hook)
+    kwargs['object_hook'] = functools.partial(decode, chain=object_hook,
+                                              allow_pickle=allow_pickle)
     return _unpack(stream, **kwargs)
 
 def unpackb(packed, **kwargs):
@@ -282,8 +315,10 @@ def unpackb(packed, **kwargs):
     Unpack a packed object.
     """
 
+    allow_pickle = kwargs.pop('allow_pickle', False)
     object_hook = kwargs.get('object_hook')
-    kwargs['object_hook'] = functools.partial(decode, chain=object_hook)
+    kwargs['object_hook'] = functools.partial(decode, chain=object_hook,
+                                              allow_pickle=allow_pickle)
     return _unpackb(packed, **kwargs)
 
 load = unpack
