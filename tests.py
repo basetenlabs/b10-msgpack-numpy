@@ -238,6 +238,36 @@ class test_numpy_msgpack(TestCase):
         msgpack.unpackb(payload, allow_pickle=True)
         self.assertEqual(EXECUTED, [True])
 
+    def test_object_dtype_raw_buffer_rejected(self):
+        # Hostile payloads naming an object dtype under a kind other than
+        # "O", which would read the raw data bytes as object pointers.
+        types_by_kind = [
+            (b'f', b'|O'),
+            (None, b'|O'),
+            (b'', 'object'),
+            (b'', 'O8'),
+            (b'', '(2,)O'),
+            (b'V', [(b'a', b'|O')]),
+            (b'V', [(b'a', [('b', '|O')])]),
+            (b'', 'i4,O'),
+        ]
+        for kind, dtype_type in types_by_kind:
+            obj = {b'nd': True, b'type': dtype_type, b'shape': (2,),
+                   b'data': b'\x41' * 64}
+            if kind is not None:
+                obj[b'kind'] = kind
+            payload = msgpack.packb(obj)
+            for allow_pickle in (False, True):
+                with self.assertRaisesRegex(ValueError, 'OBJECT array'):
+                    msgpack.unpackb(payload, allow_pickle=allow_pickle)
+
+    def test_structured_array_with_object_field_rejected(self):
+        # The encoder writes these as raw object pointers, so they can't be
+        # decoded safely.
+        x = np.array([(1, 'a')], dtype=[('n', '<i4'), ('o', 'O')])
+        with self.assertRaisesRegex(ValueError, 'OBJECT array'):
+            msgpack.unpackb(msgpack.packb(x))
+
     def test_numpy_array_complex(self):
         x = (np.random.rand(5)+1j*np.random.rand(5)).astype(np.complex128)
         x_rec = self.encode_decode(x)
