@@ -5,6 +5,16 @@ vi:ft=markdown
 Change Log
 ==========
 
+Release 0.4.8.1 (Baseten fork, November 2026)
+---------------------------------------------
+* SECURITY: ``decode`` now raises ``ValueError`` for an ndarray payload whose
+  dtype holds Python objects under any kind other than ``O`` (for example
+  ``type: "|O"`` with ``kind: "f"``, or a structured dtype with an object
+  field). These built the array directly over the payload bytes and read
+  them as object pointers, which crashes the process. Structured arrays with
+  object fields can no longer be round-tripped; their encoded bytes were
+  only valid within the encoding process.
+
 Release 0.4.8 (Baseten fork, November 2026)
 -------------------------------------------
 * SECURITY (CWE-502): object-dtype ndarrays are no longer unpickled by

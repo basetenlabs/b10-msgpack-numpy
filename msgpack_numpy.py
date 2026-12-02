@@ -125,8 +125,16 @@ def decode(obj, chain=None, allow_pickle=False):
                     return pickle.loads(obj[b'data'])
                 else:
                     descr = obj[b'type']
+
+                # Object fields in a raw buffer would be read as object
+                # pointers. np.frombuffer refuses this; np.ndarray does not.
+                dtype = _unpack_dtype(descr)
+                if dtype.hasobject:
+                    raise ValueError(
+                        'cannot create an OBJECT array from memory buffer')
+
                 return np.ndarray(buffer=obj[b'data'],
-                                  dtype=_unpack_dtype(descr),
+                                  dtype=dtype,
                                   shape=obj[b'shape'])
             else:
                 descr = obj[b'type']
