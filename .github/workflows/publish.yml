@@ -2,7 +2,7 @@ name: publish
 
 on:
   push:
-    tags: ["b10-*"]
+    tags: ["0.4.8.*"]
   workflow_dispatch:
 
 permissions:
