@@ -5,6 +5,11 @@ vi:ft=markdown
 Change Log
 ==========
 
+Release 0.4.8.2 (Baseten fork, December 2026)
+---------------------------------------------
+* No library changes. First release built by the hardened publish workflow
+  (actions pinned to commit SHAs, read-only workflow token).
+
 Release 0.4.8.1 (Baseten fork, November 2026)
 ---------------------------------------------
 * SECURITY: ``decode`` now raises ``ValueError`` for an ndarray payload whose
